@@ -6,6 +6,7 @@
 <title>Giải mã QR eSIM</title>
 <meta name="claude:search" content="Công cụ giải mã QR kích hoạt eSIM (LPA) thành 3 trường: Địa chỉ SM-DP+, Mã kích hoạt, Mã xác nhận, để nhập tay trên máy không quét được QR. Tải ảnh chứa mã QR hoặc dán chuỗi LPA thô, có nút sao chép từng trường. Giao diện kiểu danh sách cài đặt iOS.">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.18.6/umd/index.min.js"></script>
 <style>
 :root{
   --bg:#F2F2F7;
@@ -263,28 +264,69 @@ function handleRaw(raw){
   renderResult(parsed);
 }
 
+function decodeWithScales(img){
+  if (typeof jsQR !== 'function') return null;
+  const scales = [1, 2, 3, 0.5, 1.5];
+  for (const scale of scales){
+    const w = Math.round(img.naturalWidth * scale);
+    const h = Math.round(img.naturalHeight * scale);
+    if (w < 20 || h < 20 || w > 4000 || h > 4000) continue;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+    const imageData = ctx.getImageData(0, 0, w, h);
+    const code = jsQR(imageData.data, w, h, { inversionAttempts: 'attemptBoth' });
+    if (code && code.data) return code.data;
+  }
+  return null;
+}
+
+async function decodeWithZXing(img){
+  if (typeof ZXing === 'undefined') return null;
+  try {
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    const codeReader = new ZXing.BrowserQRCodeReader(hints);
+    const result = await codeReader.decodeFromImage(img);
+    return result && typeof result.getText === 'function' ? result.getText() : null;
+  } catch (err){
+    return null;
+  }
+}
+
+function loadImageFromDataUrl(src){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
 function decodeImageFile(file){
   const reader = new FileReader();
-  reader.onload = (e) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const code = typeof jsQR === 'function' ? jsQR(imageData.data, imageData.width, imageData.height) : null;
-      if (code && code.data){
-        rawInput.value = code.data;
-        handleRaw(code.data);
-      } else {
-        results.classList.add('hidden');
-        showMsg('Không tìm thấy mã QR trong ảnh này.', 'error');
-      }
-    };
-    img.onerror = () => showMsg('Không mở được ảnh.', 'error');
-    img.src = e.target.result;
+  reader.onload = async (e) => {
+    let img;
+    try {
+      img = await loadImageFromDataUrl(e.target.result);
+    } catch (err){
+      showMsg('Không mở được ảnh.', 'error');
+      return;
+    }
+    let result = decodeWithScales(img);
+    if (!result) result = await decodeWithZXing(img);
+    if (result){
+      rawInput.value = result;
+      handleRaw(result);
+    } else {
+      results.classList.add('hidden');
+      rawBox.classList.add('hidden');
+      showMsg('Không tìm thấy mã QR trong ảnh này. Hãy thử ảnh rõ hơn hoặc chụp riêng phần mã QR.', 'error');
+    }
   };
   reader.onerror = () => showMsg('Không đọc được tệp.', 'error');
   reader.readAsDataURL(file);
