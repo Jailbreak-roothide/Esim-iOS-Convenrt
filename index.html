@@ -1,13 +1,309 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trang của tôi</title>
-<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:10vh auto;padding:0 20px;line-height:1.6}</style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Giải mã QR eSIM</title>
+<meta name="claude:search" content="Công cụ giải mã QR kích hoạt eSIM (LPA) thành 3 trường: Địa chỉ SM-DP+, Mã kích hoạt, Mã xác nhận, để nhập tay trên máy không quét được QR. Tải ảnh chứa mã QR hoặc dán chuỗi LPA thô, có nút sao chép từng trường. Giao diện kiểu danh sách cài đặt iOS.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.js"></script>
+<style>
+:root{
+  --bg:#F2F2F7;
+  --surface:#FFFFFF;
+  --text:#1C1C1E;
+  --muted:#6E6E73;
+  --accent:#0A84FF;
+  --border:#D1D1D6;
+  --danger:#FF453A;
+  --ok:#30D158;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000;
+    --surface:#1C1C1E;
+    --text:#F2F2F7;
+    --muted:#8E8E93;
+    --border:#38383A;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000;
+  --surface:#1C1C1E;
+  --text:#F2F2F7;
+  --muted:#8E8E93;
+  --border:#38383A;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+.wrap{
+  max-width:480px;
+  margin:0 auto;
+  padding:32px 20px 60px;
+}
+.hero{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  gap:10px;
+  margin-bottom:28px;
+}
+.hero svg{width:56px;height:56px;color:var(--accent);}
+.hero h1{font-size:22px;font-weight:700;margin:0;}
+.hero p{font-size:14px;color:var(--muted);margin:0;max-width:320px;line-height:1.4;}
+.dropzone{
+  border:1.5px dashed var(--border);
+  border-radius:14px;
+  padding:26px 16px;
+  text-align:center;
+  background:var(--surface);
+  cursor:pointer;
+  transition:border-color .15s ease, background .15s ease;
+}
+.dropzone.drag{
+  border-color:var(--accent);
+  background:color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.dropzone .label{font-size:15px;font-weight:600;}
+.dropzone .sub{font-size:13px;color:var(--muted);margin-top:4px;}
+input[type=file]{display:none;}
+.or{
+  text-align:center;
+  color:var(--muted);
+  font-size:13px;
+  margin:16px 0;
+}
+textarea{
+  width:100%;
+  min-height:64px;
+  border-radius:14px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:var(--text);
+  padding:12px 14px;
+  font-size:14px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  resize:vertical;
+}
+.decode-btn{
+  width:100%;
+  margin-top:10px;
+  padding:12px;
+  border:none;
+  border-radius:12px;
+  background:var(--accent);
+  color:#fff;
+  font-size:15px;
+  font-weight:600;
+  cursor:pointer;
+}
+.decode-btn:disabled{opacity:.5;cursor:default;}
+.msg{
+  margin-top:14px;
+  font-size:13px;
+  line-height:1.4;
+  border-radius:10px;
+  padding:10px 12px;
+}
+.msg.error{background:color-mix(in srgb, var(--danger) 14%, transparent);color:var(--danger);}
+.msg.ok{background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok);}
+.results{
+  margin-top:22px;
+  border-radius:14px;
+  background:var(--surface);
+  overflow:hidden;
+  border:1px solid var(--border);
+}
+.row{
+  padding:12px 14px;
+  border-bottom:1px solid var(--border);
+}
+.row:last-child{border-bottom:none;}
+.row .k{font-size:12px;color:var(--muted);margin-bottom:3px;}
+.row .v-line{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.row .v{
+  flex:1;
+  font-size:15px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  word-break:break-all;
+}
+.row .note{font-size:13px;color:var(--muted);}
+.copy{
+  border:none;
+  background:transparent;
+  color:var(--accent);
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+  padding:4px 6px;
+  flex-shrink:0;
+}
+.hidden{display:none;}
+</style>
 </head>
 <body>
-<h1>Xin chào!</h1>
-<p>Đây là web đầu tiên của tôi.</p>
+<div class="wrap">
+  <div class="hero">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14 0"/><path d="M8.5 16.4a6 6 0 0 1 7 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+    <h1>Giải mã QR eSIM</h1>
+    <p>Tải ảnh chứa mã QR kích hoạt, công cụ sẽ tách ra Địa chỉ SM-DP+ và Mã kích hoạt để bạn nhập tay vào máy.</p>
+  </div>
+
+  <div class="dropzone" id="dropzone">
+    <div class="label">Chọn hoặc kéo thả ảnh mã QR</div>
+    <div class="sub">PNG, JPG…</div>
+    <input type="file" id="fileInput" accept="image/*">
+  </div>
+
+  <div class="or">hoặc dán chuỗi QR thô (LPA:1$…)</div>
+  <textarea id="rawInput" placeholder="LPA:1$rsp.example.com$ABC123..."></textarea>
+  <button class="decode-btn" id="decodeBtn">Giải mã</button>
+
+  <div id="msg"></div>
+
+  <div class="results hidden" id="results">
+    <div class="row">
+      <div class="k">Địa chỉ SM-DP+</div>
+      <div class="v-line"><div class="v" id="addrVal"></div><button class="copy" data-target="addrVal">Sao chép</button></div>
+    </div>
+    <div class="row">
+      <div class="k">Mã kích hoạt</div>
+      <div class="v-line"><div class="v" id="codeVal"></div><button class="copy" data-target="codeVal">Sao chép</button></div>
+    </div>
+    <div class="row">
+      <div class="k">Mã xác nhận</div>
+      <div class="v-line"><div class="note" id="confirmVal"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const rawInput = document.getElementById('rawInput');
+const decodeBtn = document.getElementById('decodeBtn');
+const msgEl = document.getElementById('msg');
+const results = document.getElementById('results');
+const addrVal = document.getElementById('addrVal');
+const codeVal = document.getElementById('codeVal');
+const confirmVal = document.getElementById('confirmVal');
+
+function showMsg(text, type){
+  msgEl.textContent = text;
+  msgEl.className = 'msg ' + type;
+}
+function clearMsg(){
+  msgEl.textContent = '';
+  msgEl.className = '';
+}
+
+function parseActivationCode(raw){
+  let s = (raw || '').trim();
+  if (!s) return null;
+  if (s.toUpperCase().startsWith('LPA:')) s = s.slice(4);
+  const parts = s.split('$');
+  if (parts.length < 3) return null;
+  const address = parts[1].trim();
+  const code = parts[2].trim();
+  const flag = parts[3] ? parts[3].trim() : '';
+  if (!address || !code) return null;
+  return { address, code, flag };
+}
+
+function renderResult(parsed){
+  addrVal.textContent = parsed.address;
+  codeVal.textContent = parsed.code;
+  if (parsed.flag === '1'){
+    confirmVal.textContent = 'Nhà mạng yêu cầu mã xác nhận riêng, không nằm trong QR. Liên hệ nhà mạng để lấy.';
+  } else {
+    confirmVal.textContent = 'Không bắt buộc, có thể để trống.';
+  }
+  results.classList.remove('hidden');
+}
+
+function handleRaw(raw){
+  const parsed = parseActivationCode(raw);
+  if (!parsed){
+    results.classList.add('hidden');
+    showMsg('Không đọc được định dạng mã kích hoạt từ nội dung này.', 'error');
+    return;
+  }
+  clearMsg();
+  renderResult(parsed);
+}
+
+function decodeImageFile(file){
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = typeof jsQR === 'function' ? jsQR(imageData.data, imageData.width, imageData.height) : null;
+      if (code && code.data){
+        rawInput.value = code.data;
+        handleRaw(code.data);
+      } else {
+        results.classList.add('hidden');
+        showMsg('Không tìm thấy mã QR trong ảnh này.', 'error');
+      }
+    };
+    img.onerror = () => showMsg('Không mở được ảnh.', 'error');
+    img.src = e.target.result;
+  };
+  reader.onerror = () => showMsg('Không đọc được tệp.', 'error');
+  reader.readAsDataURL(file);
+}
+
+dropzone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  if (fileInput.files && fileInput.files[0]) decodeImageFile(fileInput.files[0]);
+});
+['dragover','dragenter'].forEach(ev => dropzone.addEventListener(ev, (e) => {
+  e.preventDefault();
+  dropzone.classList.add('drag');
+}));
+['dragleave','drop'].forEach(ev => dropzone.addEventListener(ev, (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('drag');
+}));
+dropzone.addEventListener('drop', (e) => {
+  const file = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (file) decodeImageFile(file);
+});
+
+decodeBtn.addEventListener('click', () => handleRaw(rawInput.value));
+
+document.querySelectorAll('.copy').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const target = document.getElementById(btn.dataset.target);
+    try {
+      await navigator.clipboard.writeText(target.textContent);
+      const old = btn.textContent;
+      btn.textContent = 'Đã chép';
+      setTimeout(() => { btn.textContent = old; }, 1200);
+    } catch(err){
+      showMsg('Không sao chép được, hãy chọn và chép thủ công.', 'error');
+    }
+  });
+});
+</script>
 </body>
 </html>
