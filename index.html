@@ -116,6 +116,9 @@ textarea{
 }
 .msg.error{background:color-mix(in srgb, var(--danger) 14%, transparent);color:var(--danger);}
 .msg.ok{background:color-mix(in srgb, var(--ok) 14%, transparent);color:var(--ok);}
+.rawbox{margin-top:14px;border-radius:12px;border:1px solid var(--border);background:var(--surface);padding:10px 12px;}
+.rawbox .k{font-size:12px;color:var(--muted);margin-bottom:6px;}
+.rawbox .v{font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;white-space:pre-wrap;}
 .results{
   margin-top:22px;
   border-radius:14px;
@@ -174,6 +177,8 @@ textarea{
 
   <div id="msg"></div>
 
+  <div class="rawbox hidden" id="rawBox"><div class="k">Nội dung đọc được từ QR (không đúng định dạng LPA chuẩn)</div><div class="v" id="rawVal"></div></div>
+
   <div class="results hidden" id="results">
     <div class="row">
       <div class="k">Địa chỉ SM-DP+</div>
@@ -200,6 +205,8 @@ const results = document.getElementById('results');
 const addrVal = document.getElementById('addrVal');
 const codeVal = document.getElementById('codeVal');
 const confirmVal = document.getElementById('confirmVal');
+const rawBox = document.getElementById('rawBox');
+const rawVal = document.getElementById('rawVal');
 
 function showMsg(text, type){
   msgEl.textContent = text;
@@ -213,12 +220,13 @@ function clearMsg(){
 function parseActivationCode(raw){
   let s = (raw || '').trim();
   if (!s) return null;
-  if (s.toUpperCase().startsWith('LPA:')) s = s.slice(4);
-  const parts = s.split('$');
+  const idx = s.toUpperCase().indexOf('LPA:');
+  if (idx !== -1) s = s.slice(idx + 4);
+  const parts = s.split('$').map(p => p.trim());
   if (parts.length < 3) return null;
-  const address = parts[1].trim();
-  const code = parts[2].trim();
-  const flag = parts[3] ? parts[3].trim() : '';
+  const address = parts[1];
+  const code = parts[2];
+  const flag = parts[3] || '';
   if (!address || !code) return null;
   return { address, code, flag };
 }
@@ -235,12 +243,22 @@ function renderResult(parsed){
 }
 
 function handleRaw(raw){
-  const parsed = parseActivationCode(raw);
-  if (!parsed){
+  const trimmed = (raw || '').trim();
+  if (!trimmed){
     results.classList.add('hidden');
-    showMsg('Không đọc được định dạng mã kích hoạt từ nội dung này.', 'error');
+    rawBox.classList.add('hidden');
+    showMsg('Chưa có nội dung, hãy tải ảnh mã QR hoặc dán chuỗi trước.', 'error');
     return;
   }
+  const parsed = parseActivationCode(trimmed);
+  if (!parsed){
+    results.classList.add('hidden');
+    rawVal.textContent = trimmed;
+    rawBox.classList.remove('hidden');
+    showMsg('Không đọc được định dạng chuẩn LPA từ nội dung này. Xem nội dung thô bên dưới.', 'error');
+    return;
+  }
+  rawBox.classList.add('hidden');
   clearMsg();
   renderResult(parsed);
 }
